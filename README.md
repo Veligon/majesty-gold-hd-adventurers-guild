@@ -93,6 +93,16 @@ qualify, it keeps the original eligible target or chooses another eligible hero.
 Speed and ownership requirements still apply to every fallback. Guard and support
 duty count qualifying time, not time spent fleeing or away recovering.
 
+Healers on Watch My Back use their normal follow-and-heal behavior instead of
+joining their companion's attacks. They retain their usual self-healing and
+danger responses. Support within their healing range counts toward duty;
+waiting outside while their companion rests indoors does not.
+
+Compatible custom hero mods can add their own Watch My Back pairing rules and
+support abilities. This lets support specialists assist with their class
+abilities instead of being forced into ordinary combat. Other classes without
+this optional integration keep their existing behavior.
+
 Field Testing becomes available when a potential hero has two distinct
 qualifying potion sources. Healing potions must already be carried; eligible
 Bazaar potions may be carried or researched. Buying a potion does not count,

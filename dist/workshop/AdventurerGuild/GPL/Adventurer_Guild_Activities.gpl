@@ -63,6 +63,17 @@ begin
 	return True;
 end
 
+
+
+function Adventurer_Guild_Support_Provider_Eligible(agent Hero, agent Target) is boolean
+declare
+begin
+	if ($HasAttribute("HeroSupportEligible", Hero))
+		if ($validfunction(Hero's "HeroSupportEligible"))
+			return (Hero's "HeroSupportEligible")(Hero, Target);
+	return True;
+end
+
 function Adventurer_Guild_Support_Applicant_From_Rates(
 	agent Guild, agent Hero, agent Target,
 	integer FollowerRate, integer TargetRate, integer Ceiling
@@ -75,7 +86,9 @@ begin
 		return False;
 	if ($Adventurer_Guild_Support_Hero_Valid(Guild, Target) == False)
 		return False;
-	return $Adventurer_Guild_Support_Rates_Compatible(FollowerRate, TargetRate, Ceiling);
+	if ($Adventurer_Guild_Support_Rates_Compatible(FollowerRate, TargetRate, Ceiling) == False)
+		return False;
+	return $Adventurer_Guild_Support_Provider_Eligible(Hero, Target);
 end
 
 function Adventurer_Guild_Support_Target_From_Rates(
@@ -284,13 +297,14 @@ begin
 					begin
 						TargetRate = $MM_UnitMovementRate(Candidate, 0);
 						if ($Adventurer_Guild_Support_Rates_Compatible(FollowerRate, TargetRate, Ceiling))
-							begin
-								Candidates << Candidate;
-								if (Candidate == Original)
-									OriginalEligible = True;
-								if ($Adventurer_Guild_Support_Adventuring(Candidate))
-									Preferred << Candidate;
-							end
+							if ($Adventurer_Guild_Support_Provider_Eligible(Hero, Candidate))
+								begin
+									Candidates << Candidate;
+									if (Candidate == Original)
+										OriginalEligible = True;
+									if ($Adventurer_Guild_Support_Adventuring(Candidate))
+										Preferred << Candidate;
+								end
 					end
 	if ($ListSize(Preferred) > 0)
 		return $pick_closest(Guild, Preferred);
@@ -980,6 +994,10 @@ begin
 	if ((Kind == 10) && ($InsideBuilding(Target)))
 		return False;
 	Range = $GetAttribute(Target, #ATTRIB_SightRange);
+
+
+	if ($Adventurer_Guild_Use_Stock_Healer(Hero))
+		Range = Hero's "castingrange";
 	return ($DistanceBetweenAgents(Hero, Target) <= Range);
 end
 
@@ -1497,6 +1515,14 @@ begin
 	if (Owner's "ActiveScript" == $Travel_To)
 		DoingDuty = ((Owner's "BackScript" == $Adventurer_Guild_Follow_Support) ||
 			(Owner's "BackScript" == $Adventurer_Guild_Guard_Duty));
+
+
+	if (Owner's "ActiveScript" == $Travel_To_Safe)
+		if ($HasAttribute("AGQuestKind", Owner))
+			DoingDuty = ((Owner's "AGQuestKind" == 10) &&
+				(Owner's "BasicScript" == $Adventurer_Guild_Follow_Support) &&
+				(Owner's "BackScript" == $Adventurer_Guild_Follow_Support) &&
+				(Owner's "BackTarget" == Subject) && (Owner's "Target" == Subject));
 	return $Adventurer_Guild_Activity_On_Duty(Owner, Context, Key, DoingDuty);
 end
 
@@ -1621,6 +1647,82 @@ end
 
 
 
+function Adventurer_Guild_Use_Stock_Healer(agent Hero) is boolean
+declare
+begin
+	if ((Hero's "AGQuestKind" != 10) || (Hero's "title" != "Healer"))
+		return False;
+	if ($HasAttribute("HeroSupportTick", Hero))
+		if ($validfunction(Hero's "HeroSupportTick"))
+			return False;
+	return True;
+end
+
+
+
+function Adventurer_Guild_Healer_Follow(agent ThisAgent)
+declare
+	agent Target;
+	integer TargetRange;
+begin
+	Target = ThisAgent's "Target";
+	if ($notvalid(Target))
+		begin
+			$reset_tasks(ThisAgent);
+		end
+	else
+		begin
+			if ($haslowHP(ThisAgent))
+				begin
+					$Heal_Self(ThisAgent);
+				end
+			else
+				begin
+					TargetRange = $DistanceBetweenAgents(ThisAgent, Target);
+					if (TargetRange > (ThisAgent's "castingrange"))
+						begin
+							ThisAgent's "Destination" = $LocationOf(Target);
+							ThisAgent's "ActiveScript" = $Travel_To_Safe;
+							ThisAgent's "BackScript" = $Adventurer_Guild_Follow_Support;
+							$Move(ThisAgent, Target, "avoid_vehicles");
+						end
+					else
+						begin
+							if ((ThisAgent's "evaluationscript")(ThisAgent) == FALSE)
+								begin
+									if ($getattribute(Target, #ATTRIB_HP) < $getattribute(Target, #ATTRIB_MaxHP))
+										begin
+											if ($isspellavailable(ThisAgent, "healer_heal"))
+												$Cast(ThisAgent, "Healer_heal", Target, "");
+										end
+									else
+										begin
+											if ($randomNumber(100) > 85)
+												$performaction(ThisAgent, ThisAgent's "Idle_action", Target);
+											ThisAgent's "counter" += 1;
+											if (ThisAgent's "counter" >= #followBored)
+												begin
+													$move(ThisAgent, $randomcoord(ThisAgent, 150));
+													ThisAgent's "counter" = 0;
+												end
+										end
+								end
+						end
+				end
+		end
+end
+
+
+function Adventurer_Guild_Healer_Support(agent Hero, agent Leader) is boolean
+declare
+begin
+	Hero's "Target" = Leader;
+	$Adventurer_Guild_Healer_Follow(Hero);
+	return True;
+end
+
+
+
 
 
 
@@ -1628,14 +1730,21 @@ function Adventurer_Guild_Follow_Support(agent ThisAgent)
 declare
 	agent Leader, Anchor, Enemy;
 	integer Range;
+	boolean StockHealer;
 begin
 	if ($Adventurer_Guild_Activity_Duty_Continue(ThisAgent) == False)
 		return;
 	Leader = ThisAgent's "BackTarget";
+	StockHealer = $Adventurer_Guild_Use_Stock_Healer(ThisAgent);
 	if ($HasLowHP(ThisAgent))
 		begin
-			ThisAgent's "BasicScript" = ThisAgent's "StartingScript";
-			$Reset_Tasks(ThisAgent);
+			if (StockHealer)
+				$Heal_Self(ThisAgent);
+			else
+				begin
+					ThisAgent's "BasicScript" = ThisAgent's "StartingScript";
+					$Reset_Tasks(ThisAgent);
+				end
 			return;
 		end
 	Anchor = Leader;
@@ -1649,6 +1758,25 @@ begin
 					ThisAgent's "Target" = $NullAgent();
 					return;
 				end
+		end
+
+
+
+	if (ThisAgent's "AGQuestKind" == 10)
+		if ($HasAttribute("HeroSupportTick", ThisAgent))
+			if ($validfunction(ThisAgent's "HeroSupportTick"))
+				if ((ThisAgent's "HeroSupportTick")(ThisAgent, Leader))
+					return;
+	if (StockHealer)
+		begin
+			if ($IsHidden(Leader))
+				begin
+					ThisAgent's "Target" = $NullAgent();
+					$Adventurer_Guild_Wander_Near_Leader(ThisAgent, Anchor);
+					return;
+				end
+			if ($Adventurer_Guild_Healer_Support(ThisAgent, Leader))
+				return;
 		end
 	if (ThisAgent's "AGQuestKind" == 11)
 		if ($Adventurer_Guild_Combat_Hero_Nearby(Leader, ThisAgent))
