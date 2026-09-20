@@ -11,6 +11,125 @@ expression #AGX_Duty_Days 1
 
 
 
+function Adventurer_Guild_Hero_Capability(agent Hero, string Capability) is boolean
+declare
+	string Title;
+	boolean StockHero;
+begin
+	if ($HasAttribute("HeroCapability", Hero))
+		begin
+			if ($validfunction(Hero's "HeroCapability"))
+				return (Hero's "HeroCapability")(Hero, Capability);
+			return False;
+		end
+	Title = Hero's "title";
+	StockHero = ((Title == "Adept") || (Title == "Barbarian") ||
+		(Title == "Cultist") || (Title == "Healer") || (Title == "Monk") ||
+		(Title == "Paladin") || (Title == "Priestess") || (Title == "Ranger") ||
+		(Title == "Rogue") || (Title == "Solarus") || (Title == "Warrior") ||
+		(Title == "Warrior_of_Discord") || (Title == "Wizard") ||
+		(Title == "Dwarf") || (Title == "Elf") || (Title == "Gnome"));
+	if (StockHero == False)
+		return False;
+	if (Capability == "combat")
+		return (Title != "Healer");
+	if (Capability == "potion_shapechange")
+		return (Title != "Cultist");
+	return ((Capability == "bazaar_purchase") || (Capability == "potion_healing") ||
+		(Capability == "potion_speed") || (Capability == "potion_strength") ||
+		(Capability == "potion_invisibility") || (Capability == "potion_regeneration"));
+end
+
+function Adventurer_Guild_Scout_Capable(agent Hero) is boolean
+declare
+	integer MinimumRate, Rate;
+begin
+	MinimumRate = $MM_UnitTypeMovementRate("Healer");
+	Rate = $MM_UnitMovementRate(Hero, 0);
+	return ((MinimumRate > 0) && (Rate >= MinimumRate) &&
+		($GetAttribute(Hero, #ATTRIB_SightRange) >= 200));
+end
+
+function Adventurer_Guild_Support_Capable(agent Hero) is boolean
+declare
+begin
+	if ($Adventurer_Guild_Hero_Capability(Hero, "combat"))
+		return True;
+	if (Hero's "title" == "Healer")
+		return True;
+	if ($HasAttribute("HeroSupportTick", Hero))
+		return $validfunction(Hero's "HeroSupportTick");
+	return False;
+end
+
+
+
+function Adventurer_Guild_Tournament_Capable(agent Hero, agent Target) is boolean
+declare
+	integer Event;
+begin
+	if ($IsValidGamePiece(Target) == False)
+		return False;
+	if ($Total_Gold(Hero) < #Tourney_Entrance_Fee)
+		return False;
+	Event = $GetAttribute(Target, #ATTRIB_CurrentEvent);
+	if (Event == 1)
+		return ($GetAttribute(Hero, #ATTRIB_Ranged) > 1);
+	if (Event == 2)
+		return ((Hero's "attack_action" != "do_nothing") &&
+			$Adventurer_Guild_Hero_Capability(Hero, "combat") &&
+			($GetAttribute(Hero, #ATTRIB_HtoH) > 1));
+	if (Event == 3)
+		return (($GetAttribute(Hero, #ATTRIB_Intelligence) * 2) > 1);
+	return (Event == 4);
+end
+
+
+
+function Adventurer_Guild_Hero_Suitable(agent Guild, agent Hero, integer Kind, agent Target) is boolean
+declare
+begin
+	if ($Adventurer_Guild_Support_Hero_Valid(Guild, Hero) == False)
+		return False;
+	if ((Kind == 2) || (Kind == 3) || (Kind == 11) || (Kind == 12) || (Kind == 14))
+		return $Adventurer_Guild_Hero_Capability(Hero, "combat");
+	if ((Kind == 4) || (Kind == 6) || (Kind == 7))
+		return $Adventurer_Guild_Scout_Capable(Hero);
+	if (Kind == 9)
+		begin
+			if ($IsValidGamePiece(Target) == False)
+				return False;
+			if (Target's "title" == "flag_attack")
+				return $Adventurer_Guild_Hero_Capability(Hero, "combat");
+			return ((Target's "title" == "flag_explore") && $Adventurer_Guild_Scout_Capable(Hero));
+		end
+	if (Kind == 10)
+		return $Adventurer_Guild_Support_Capable(Hero);
+	if (Kind == 13)
+		return ($Adventurer_Guild_Potion_Sources(Guild, Hero) >= 2);
+	if (Kind == 15)
+		return $Adventurer_Guild_Tournament_Capable(Hero, Target);
+	return ((Kind == 1) || (Kind == 5) || (Kind == 8) || (Kind == 16));
+end
+
+function Adventurer_Guild_Has_Suitable_Hero(agent Guild, integer Kind, agent Target) is boolean
+declare
+	list Heroes;
+	agent Hero;
+	boolean Found;
+begin
+	$ListObjects(Guild, "hero", -1, Heroes, #MyPlayer);
+	Found = False;
+	foreach Hero in Heroes do
+		if (Found == False)
+			if ($Adventurer_Guild_Hero_Suitable(Guild, Hero, Kind, Target))
+				Found = True;
+	return Found;
+end
+
+
+
+
 function Adventurer_Guild_Support_Rates_Compatible(
 	integer FollowerRate, integer TargetRate, integer Ceiling
 ) is boolean
@@ -84,11 +203,36 @@ begin
 		return False;
 	if ($Adventurer_Guild_Support_Hero_Valid(Guild, Hero) == False)
 		return False;
+	if ($Adventurer_Guild_Support_Capable(Hero) == False)
+		return False;
 	if ($Adventurer_Guild_Support_Hero_Valid(Guild, Target) == False)
 		return False;
 	if ($Adventurer_Guild_Support_Rates_Compatible(FollowerRate, TargetRate, Ceiling) == False)
 		return False;
 	return $Adventurer_Guild_Support_Provider_Eligible(Hero, Target);
+end
+
+function Adventurer_Guild_Support_Has_Pair(
+	agent Guild, list Heroes, list NormalRates, agent Target, integer TargetRate, integer Ceiling
+) is boolean
+declare
+	agent Hero;
+	integer Index, Rate;
+	boolean Found;
+begin
+	Index = 1;
+	Found = False;
+	foreach Hero in Heroes do
+		begin
+			if (Found == False)
+				begin
+					Rate = $ListMember(NormalRates, Index);
+					if ($Adventurer_Guild_Support_Applicant_From_Rates(Guild, Hero, Target, Rate, TargetRate, Ceiling))
+						Found = True;
+				end
+			Index += 1;
+		end
+	return Found;
 end
 
 function Adventurer_Guild_Support_Target_From_Rates(
@@ -104,12 +248,13 @@ begin
 
 
 
+
 	Index = 1;
 	Fastest = 0;
 	foreach Hero in Heroes do
 		begin
 			Rate = $ListMember(NormalRates, Index);
-			if ($Adventurer_Guild_Support_Free_Follower(Guild, Hero))
+			if ($Adventurer_Guild_Support_Hero_Valid(Guild, Hero) && $Adventurer_Guild_Support_Capable(Hero))
 				if (Rate > Fastest)
 					Fastest = Rate;
 			Index += 1;
@@ -122,7 +267,8 @@ begin
 				if ($Adventurer_Guild_Support_Rates_Compatible(Fastest, Rate, Ceiling))
 					if ($AgentInList(Hero, BusyTargets) == False)
 						if ($Adventurer_Guild_Target_In_Use(Guild, Hero) == False)
-							Candidates << Hero;
+							if ($Adventurer_Guild_Support_Has_Pair(Guild, Heroes, NormalRates, Hero, Rate, Ceiling))
+								Candidates << Hero;
 			Index += 1;
 		end
 	return $pick_closest(Guild, Candidates);
@@ -751,10 +897,20 @@ begin
 	if ($Adventurer_Guild_Activities_Ready(Kind) == False)
 		return False;
 	Target = $Adventurer_Guild_Activity_Target(Guild, Key, 1);
+	if ($Adventurer_Guild_Hero_Suitable(Guild, Hero, Kind, Target) == False)
+		return False;
 	if (Kind == 13)
 		return ($Adventurer_Guild_Potion_Sources(Guild, Hero) >= 2);
 	if (Kind == 10)
-		return $Adventurer_Guild_Support_Applicant(Guild, Hero, Target);
+		begin
+
+
+
+			if ($Adventurer_Guild_Support_Applicant(Guild, Hero, Target))
+				return True;
+			Target = $Adventurer_Guild_Support_Claim_Target(Guild, Hero, Target);
+			return $IsValidGamePiece(Target);
+		end
 	if (Kind == 15)
 		begin
 			if (($GetAttribute(Target, #ATTRIB_CurrentEvent) <= 0) ||
@@ -812,6 +968,8 @@ begin
 		begin
 
 
+			if ($Adventurer_Guild_Support_Capable(Hero) == False)
+				return False;
 			if ($Adventurer_Guild_Activity_Reserved(Guild, Key, Hero))
 				return False;
 			if ($Adventurer_Guild_Activities_Ready(Kind) == False)
@@ -1105,6 +1263,11 @@ declare
 begin
 	if ($Adventurer_Guild_Activities_Ready(Kind) == False)
 		return False;
+
+
+	if ((Kind != 9) && (Kind != 13) && (Kind != 15))
+		if ($Adventurer_Guild_Has_Suitable_Hero(Guild, Kind, $NullAgent()) == False)
+			return False;
 	if (Kind == 10)
 		begin
 			Target = $Adventurer_Guild_Support_Target(Guild);
@@ -1182,6 +1345,12 @@ begin
 							if (($GetAttribute(Target, #ATTRIB_CurrentEvent) > 0) &&
 								(Target's "Cleaning_Combatants" == False) &&
 								($ListSize(Target's "Combatants") < #Max_Heroes_In_Tourney))
+								if ($Adventurer_Guild_Has_Suitable_Hero(Guild, Kind, Target))
+									Candidates << Target;
+						end
+					else if (Kind == 9)
+						begin
+							if ($Adventurer_Guild_Has_Suitable_Hero(Guild, Kind, Target))
 								Candidates << Target;
 						end
 					else
@@ -2159,31 +2328,37 @@ begin
 	return $Adventurer_Guild_Potion_Source_Count(Hero, Bazaars);
 end
 
-function Adventurer_Guild_Potion_Source_Count(agent Hero, list Bazaars) is integer
+function Adventurer_Guild_Potion_Available(agent Hero, list Bazaars, integer Item, string Capability) is boolean
 declare
 	list Researched;
+begin
+	if ($Adventurer_Guild_Hero_Capability(Hero, Capability) == False)
+		return False;
+	if ($AgentHasInventoryItem(Item, Hero))
+		return True;
+	if ($Adventurer_Guild_Hero_Capability(Hero, "bazaar_purchase") == False)
+		return False;
+	Researched = $Researched_Item(Bazaars, Item);
+	return ($ListSize(Researched) > 0);
+end
+
+function Adventurer_Guild_Potion_Source_Count(agent Hero, list Bazaars) is integer
+declare
 	integer Count;
 begin
 	Count = 0;
-	if ($GetAttribute(Hero, #ATTRIB_NumHealingPotions) > 0)
-		Count += 1;
-	Researched = $Researched_Item(Bazaars, #Bazaar_Item_One);
-	if (($AgentHasInventoryItem(#Bazaar_Item_One, Hero)) || ($ListSize(Researched) > 0))
-		Count += 1;
-	Researched = $Researched_Item(Bazaars, #Bazaar_Item_Three);
-	if (($AgentHasInventoryItem(#Bazaar_Item_Three, Hero)) || ($ListSize(Researched) > 0))
-		Count += 1;
-	Researched = $Researched_Item(Bazaars, #Bazaar_Item_Six);
-	if ($AgentHasInventoryItem(#Bazaar_Item_Six, Hero))
-		Count += 1;
-	else
-		if ((Hero's "title" != "cultist") && ($ListSize(Researched) > 0))
+	if ($Adventurer_Guild_Hero_Capability(Hero, "potion_healing"))
+		if ($GetAttribute(Hero, #ATTRIB_NumHealingPotions) > 0)
 			Count += 1;
-	Researched = $Researched_Item(Bazaars, #Bazaar_Item_Four);
-	if (($AgentHasInventoryItem(#Bazaar_Item_Four, Hero)) || ($ListSize(Researched) > 0))
+	if ($Adventurer_Guild_Potion_Available(Hero, Bazaars, #Bazaar_Item_One, "potion_speed"))
 		Count += 1;
-	Researched = $Researched_Item(Bazaars, #Bazaar_Item_Five);
-	if (($AgentHasInventoryItem(#Bazaar_Item_Five, Hero)) || ($ListSize(Researched) > 0))
+	if ($Adventurer_Guild_Potion_Available(Hero, Bazaars, #Bazaar_Item_Three, "potion_strength"))
+		Count += 1;
+	if ($Adventurer_Guild_Potion_Available(Hero, Bazaars, #Bazaar_Item_Six, "potion_shapechange"))
+		Count += 1;
+	if ($Adventurer_Guild_Potion_Available(Hero, Bazaars, #Bazaar_Item_Four, "potion_regeneration"))
+		Count += 1;
+	if ($Adventurer_Guild_Potion_Available(Hero, Bazaars, #Bazaar_Item_Five, "potion_invisibility"))
 		Count += 1;
 	return Count;
 end
@@ -2201,7 +2376,7 @@ begin
 	Feasible = False;
 	foreach Hero in Heroes do
 		if (Feasible == False)
-			if ($IsDead(Hero) == False)
+			if ($Adventurer_Guild_Support_Hero_Valid(Guild, Hero))
 				if ($Adventurer_Guild_Potion_Source_Count(Hero, Bazaars) >= 2)
 					Feasible = True;
 	return Feasible;

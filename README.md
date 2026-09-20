@@ -77,6 +77,18 @@ They are separate from ordinary loot, flag payouts, and other activity rewards.
 
 ### A few useful details
 
+Heroes choose work suited to their abilities. Hunting, caravan escort and
+guard duty require combat-capable heroes. Scouting requires at least 200 sight
+and normal movement at least as fast as a Healer. Attack flags use the combat
+requirement; exploration flags use the scouting requirement. Delivery and
+building visits remain open to all heroes.
+
+Field Testing requires access to two different potion types the hero can
+naturally use. Tournament Trial checks suitability for the current event and
+the entry fee. The board considers suitable heroes even when they are busy;
+they do not need to be idle when an offer is generated. Already accepted quests
+keep their existing completion and return behavior.
+
 Combat quests require the assigned hero to be nearby when the target is
 defeated. Another hero killing it across the map does not earn quest credit.
 A successful Zoo capture can count as the defeat; charming a monster into a
@@ -87,7 +99,9 @@ economic buildings. Border Patrol can use Guardhouses, Ballista Towers,
 Wizard Towers, Dwarven Settlements, and Outposts that are not acting as the castle.
 
 Watch My Back pairs a faster follower with a slower target and prevents
-simultaneous support assignments to the same hero. At pickup, it prefers a hero
+simultaneous support assignments to the same hero. Heroes can consider the offer
+if another valid companion exists, even when its original target is unsuitable.
+At pickup, it rechecks the pairing and prefers a hero
 currently exploring or fighting over one resting or visiting buildings. If none
 qualify, it keeps the original eligible target or chooses another eligible hero.
 Speed and ownership requirements still apply to every fallback. Guard and support

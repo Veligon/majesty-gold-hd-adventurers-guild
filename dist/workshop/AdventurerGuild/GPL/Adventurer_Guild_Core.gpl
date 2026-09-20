@@ -279,6 +279,8 @@ declare
 	coordinate Point;
 	integer Key;
 begin
+	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, 4, $NullAgent()) == False)
+		return False;
 	Point = $Adventurer_Guild_Chart_Find_Destination(Guild);
 	if (($GetX(Point) < 0) || ($GetY(Point) < 0))
 		return False;
@@ -1391,6 +1393,8 @@ declare
 	agent Quest;
 	integer Pick;
 begin
+	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, 5, $NullAgent()) == False)
+		return $NullAgent();
 	$ListObjects(Guild, "building", -1, Buildings, #MyPlayer);
 	Buildings = $ListCompleted(Buildings);
 
@@ -1438,6 +1442,8 @@ declare
 	agent Destination1, Destination2, Quest;
 	integer Pick;
 begin
+	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, 8, $NullAgent()) == False)
+		return $NullAgent();
 	Candidates = $Adventurer_Guild_Patrol_Candidates(Guild);
 	if ($ListSize(Candidates) == 0)
 		return $NullAgent();
@@ -1474,6 +1480,8 @@ declare
 	agent Quest;
 	integer Pick;
 begin
+	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, 2, $NullAgent()) == False)
+		return $NullAgent();
 	$ListObjects(Guild, "lair", -1, Lairs, #NotMyTeam);
 	foreach Lair in Lairs do
 		if ($Adventurer_Guild_Lair_Target_Valid(Guild, Lair))
@@ -1510,6 +1518,8 @@ declare
 	agent Quest;
 	integer Pick;
 begin
+	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, 3, $NullAgent()) == False)
+		return $NullAgent();
 	$ListObjects(Guild, "monster", -1, Monsters, #NotMyTeam);
 	foreach Monster in Monsters do
 		if ($Adventurer_Guild_Monster_Target_Valid(Guild, Monster))
@@ -1539,6 +1549,8 @@ declare
 	agent Quest;
 	integer Pick;
 begin
+	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, 7, $NullAgent()) == False)
+		return $NullAgent();
 	Candidates = $Adventurer_Guild_Scout_Candidates(Guild);
 	if ($ListSize(Candidates) == 0)
 		return $NullAgent();
@@ -1555,6 +1567,8 @@ function Adventurer_Guild_Create_Treasure(agent Guild, list Candidates) is agent
 declare
 	agent Quest;
 begin
+	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, 6, $NullAgent()) == False)
+		return $NullAgent();
 	if ($ListSize(Candidates) == 0)
 		return $NullAgent();
 	Quest = $ListMember(Candidates, $RandomNumber($ListSize(Candidates)) + 1);
@@ -1574,6 +1588,8 @@ declare
 	agent Quest;
 begin
 	if ($Adventurer_Guild_Destination_Valid(Guild, Destination) == False)
+		return $NullAgent();
+	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, Kind, Destination) == False)
 		return $NullAgent();
 
 
@@ -1868,7 +1884,6 @@ function Adventurer_Guild_Quest_Executable(
 ) is boolean
 
 
-
 declare
 begin
 	if (($IsValidGamePiece(Hero) == False) ||
@@ -1889,6 +1904,8 @@ begin
 		(Quest's "AGQuestKind" != 8))
 		return False;
 	if (Quest's "AGGuild" != Guild)
+		return False;
+	if ($Adventurer_Guild_Hero_Suitable(Guild, Hero, Quest's "AGQuestKind", Quest) == False)
 		return False;
 	if (Quest's "AGPaid")
 		return False;
