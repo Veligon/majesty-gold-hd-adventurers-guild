@@ -143,13 +143,26 @@ end
 
 function Adventurer_Guild_Chart_Find_Destination(agent Guild) is coordinate
 declare
-	list Buildings, Palaces, SeenCandidates;
-	agent Palace;
-	coordinate Origin, SearchOrigin, Extents, Frontier, Point;
+	list Buildings, Palaces, SeenCandidates, Heroes, Scouts;
+	agent Palace, Hero, Scout;
+	coordinate Origin, SearchOrigin, Extents, Frontier, Point, PathOrigin;
 	integer Cursor, Attempt, Status, Sample, Player;
 	boolean CanFindPath;
 	float Cost;
 begin
+
+
+
+
+	$ListObjects(Guild, "hero", -1, Heroes, #MyPlayer);
+	foreach Hero in Heroes do
+		if ($InsideBuilding(Hero) == False)
+			if ($Adventurer_Guild_Hero_Suitable(Guild, Hero, 4, $NullAgent()))
+				Scouts << Hero;
+	Scout = $pick_closest(Guild, Scouts);
+	if ($IsValidGamePiece(Scout) == False)
+		return $MakeCoord(-1, -1);
+	PathOrigin = $LocationOf(Scout);
 	$ListObjects(Guild, "building", -1, Buildings, #MyPlayer);
 	Buildings = $ListCompleted(Buildings);
 	Palaces = $ListTitles(Buildings, "Palace");
@@ -190,10 +203,16 @@ begin
 										if ($Adventurer_Guild_Chart_Unexplored(Guild, Point))
 											begin
 												CanFindPath = False;
-												Cost = $PathCost($GetEntranceLoc(Guild), Point,
-													"check_buildings", CanFindPath);
+
+												Guild's "AGDiagGenTried" += 1;
+												Cost = $PathCost(PathOrigin, Point,
+													"check_buildings", CanFindPath, Scout);
 												if (CanFindPath)
-													return Point;
+													begin
+														Guild's "AGDiagGenAccepted" += 1;
+														return Point;
+													end
+												Guild's "AGDiagGenRejected" += 1;
 											end
 									end
 						end
@@ -330,6 +349,85 @@ begin
 
 	if ($HasAttribute("AGStateVersion", Guild) == False)
 		$AddAttribute(Guild, "AGStateVersion", "integer", 0);
+
+
+
+
+
+	if ($HasAttribute("AGDiagSeen", Guild) == False)
+		$AddAttribute(Guild, "AGDiagSeen", "integer", 0);
+	if ($HasAttribute("AGDiagClosed", Guild) == False)
+		$AddAttribute(Guild, "AGDiagClosed", "integer", 0);
+	if ($HasAttribute("AGDiagFar", Guild) == False)
+		$AddAttribute(Guild, "AGDiagFar", "integer", 0);
+	if ($HasAttribute("AGDiagChartUnfit", Guild) == False)
+		$AddAttribute(Guild, "AGDiagChartUnfit", "integer", 0);
+	if ($HasAttribute("AGDiagChartFog", Guild) == False)
+		$AddAttribute(Guild, "AGDiagChartFog", "integer", 0);
+	if ($HasAttribute("AGDiagChartOk", Guild) == False)
+		$AddAttribute(Guild, "AGDiagChartOk", "integer", 0);
+	if ($HasAttribute("AGDiagChartPath", Guild) == False)
+		$AddAttribute(Guild, "AGDiagChartPath", "integer", 0);
+
+
+	if ($HasAttribute("AGDiagPathFirst", Guild) == False)
+		$AddAttribute(Guild, "AGDiagPathFirst", "coord");
+	if ($HasAttribute("AGDiagPathLast", Guild) == False)
+		$AddAttribute(Guild, "AGDiagPathLast", "coord");
+	if ($HasAttribute("AGDiagPathInside", Guild) == False)
+		$AddAttribute(Guild, "AGDiagPathInside", "integer", 0);
+	if ($HasAttribute("AGDiagPathSame", Guild) == False)
+		$AddAttribute(Guild, "AGDiagPathSame", "integer", 0);
+
+
+
+	if ($HasAttribute("AGDiagProbeDone", Guild) == False)
+		$AddAttribute(Guild, "AGDiagProbeDone", "integer", 0);
+	if ($HasAttribute("AGDiagProbeA", Guild) == False)
+		$AddAttribute(Guild, "AGDiagProbeA", "integer", 0);
+	if ($HasAttribute("AGDiagProbeB", Guild) == False)
+		$AddAttribute(Guild, "AGDiagProbeB", "integer", 0);
+	if ($HasAttribute("AGDiagProbeC", Guild) == False)
+		$AddAttribute(Guild, "AGDiagProbeC", "integer", 0);
+
+
+	if ($HasAttribute("AGDiagGenTried", Guild) == False)
+		$AddAttribute(Guild, "AGDiagGenTried", "integer", 0);
+	if ($HasAttribute("AGDiagGenRejected", Guild) == False)
+		$AddAttribute(Guild, "AGDiagGenRejected", "integer", 0);
+	if ($HasAttribute("AGDiagGenAccepted", Guild) == False)
+		$AddAttribute(Guild, "AGDiagGenAccepted", "integer", 0);
+	if ($HasAttribute("AGDiagChartDropped", Guild) == False)
+		$AddAttribute(Guild, "AGDiagChartDropped", "integer", 0);
+
+
+
+	if ($HasAttribute("AGDiagAltRuns", Guild) == False)
+		$AddAttribute(Guild, "AGDiagAltRuns", "integer", 0);
+	if ($HasAttribute("AGDiagAltStage", Guild) == False)
+		$AddAttribute(Guild, "AGDiagAltStage", "integer", 0);
+	if ($HasAttribute("AGDiagAltFog", Guild) == False)
+		$AddAttribute(Guild, "AGDiagAltFog", "integer", 0);
+	if ($HasAttribute("AGDiagAltPath", Guild) == False)
+		$AddAttribute(Guild, "AGDiagAltPath", "integer", 0);
+	if ($HasAttribute("AGDiagAltPoint", Guild) == False)
+		$AddAttribute(Guild, "AGDiagAltPoint", "coord");
+
+
+
+
+	if ($HasAttribute("AGDiagStrict", Guild) == False)
+		$AddAttribute(Guild, "AGDiagStrict", "integer", 0);
+	if ($HasAttribute("AGDiagStrictInside", Guild) == False)
+		$AddAttribute(Guild, "AGDiagStrictInside", "integer", 0);
+	if ($HasAttribute("AGDiagStrictWho", Guild) == False)
+		$AddAttribute(Guild, "AGDiagStrictWho", "string", "none");
+	if ($HasAttribute("AGDiagStrictRuns", Guild) == False)
+		$AddAttribute(Guild, "AGDiagStrictRuns", "integer", 0);
+	if ($HasAttribute("AGDiagStrictNo", Guild) == False)
+		$AddAttribute(Guild, "AGDiagStrictNo", "integer", 0);
+	if ($HasAttribute("AGDiagChartApplied", Guild) == False)
+		$AddAttribute(Guild, "AGDiagChartApplied", "integer", 0);
 	$Adventurer_Guild_Activities_Ensure(Guild);
 end
 
@@ -474,6 +572,38 @@ begin
 	Guild's "AGUIRowRewards" = Rewards;
 	Guild's "AGUIReady" = True;
 	Guild's "AGRevision" += 1;
+	$Adventurer_Guild_Update_Board_Visual(Guild);
+end
+
+
+
+
+
+function Adventurer_Guild_Update_Board_Visual(agent Guild)
+declare
+	integer State;
+	boolean Empty, ShowIcon, Present;
+begin
+	if ($IsValidGamePiece(Guild) == False)
+		return;
+	if ($IsDead(Guild))
+		return;
+	Empty = ($ListSize(Guild's "AGUIRowKeys") == 0);
+	State = #building_force_active;
+	if (Empty)
+		State = #building_force_inactive;
+	if ($GetAttribute(Guild, #ATTRIB_ForceBuildingState) != State)
+		$SetAttribute(Guild, #ATTRIB_ForceBuildingState, State);
+	ShowIcon = Empty && $Adventurer_Guild_Is_Open(Guild);
+	Present = $CheckEffector(Guild, "Adventurer_Guild_Empty_Icon");
+	if (ShowIcon)
+		begin
+			if (Present == False)
+				$CreateEffector(Guild, "Adventurer_Guild_Empty_Icon", 1, "Infinite");
+		end
+	else
+		if (Present)
+			$DeleteEffector(Guild, "Adventurer_Guild_Empty_Icon");
 end
 
 
@@ -507,6 +637,29 @@ begin
 
 	if (ThisAgent's "AGUIReady" == False)
 		$Adventurer_Guild_Publish_Rows(ThisAgent);
+	$Adventurer_Guild_Update_Board_Visual(ThisAgent);
+end
+
+
+
+
+
+
+function Adventurer_Guild_Quest_Holds_Target(agent Quest, agent Destination) is boolean
+declare
+begin
+	if ($IsValidGamePiece(Quest) == False)
+		return False;
+	if (Quest == Destination)
+		return True;
+	if ($HasAttribute("AGDestination", Quest) == False)
+		return False;
+	if ((Quest's "AGDestination" == Destination) ||
+		(Quest's "AGDestination2" == Destination))
+		return True;
+	if ($HasAttribute("AGDestination3", Quest))
+		return (Quest's "AGDestination3" == Destination);
+	return False;
 end
 
 
@@ -529,40 +682,28 @@ begin
 						begin
 							Quests = Owner's "AGAvailableQuests";
 							foreach Quest in Quests do
-								if ($IsValidGamePiece(Quest))
-									if ((Quest == Destination) ||
-										(($HasAttribute("AGDestination", Quest)) &&
-										(Quest's "AGDestination" == Destination)))
-										TargetInUse = True;
+								if ($Adventurer_Guild_Quest_Holds_Target(Quest, Destination))
+									TargetInUse = True;
 						end
 					if ($HasAttribute("AGActiveQuests", Owner))
 						begin
 							Quests = Owner's "AGActiveQuests";
 							foreach Quest in Quests do
-								if ($IsValidGamePiece(Quest))
-									if ((Quest == Destination) ||
-										(($HasAttribute("AGDestination", Quest)) &&
-										(Quest's "AGDestination" == Destination)))
-										TargetInUse = True;
+								if ($Adventurer_Guild_Quest_Holds_Target(Quest, Destination))
+									TargetInUse = True;
 						end
 				end
 		end
 
 	Quests = Guild's "AGAvailableQuests";
 	foreach Quest in Quests do
-		if ($IsValidGamePiece(Quest))
-			if ((Quest == Destination) ||
-				(($HasAttribute("AGDestination", Quest)) &&
-				(Quest's "AGDestination" == Destination)))
-				TargetInUse = True;
+		if ($Adventurer_Guild_Quest_Holds_Target(Quest, Destination))
+			TargetInUse = True;
 
 	Quests = Guild's "AGActiveQuests";
 	foreach Quest in Quests do
-		if ($IsValidGamePiece(Quest))
-			if ((Quest == Destination) ||
-				(($HasAttribute("AGDestination", Quest)) &&
-				(Quest's "AGDestination" == Destination)))
-				TargetInUse = True;
+		if ($Adventurer_Guild_Quest_Holds_Target(Quest, Destination))
+			TargetInUse = True;
 
 	return TargetInUse;
 end
@@ -938,8 +1079,14 @@ begin
 	if ((Quest's "AGObjectiveComplete") || (Quest's "AGPaid"))
 		return False;
 	if (Kind == 4)
-		return ((Quest == Guild) &&
-			$Adventurer_Guild_Chart_Unexplored(Guild, Quest's "AGChartPoint"));
+		begin
+			if ((Quest == Guild) &&
+				$Adventurer_Guild_Chart_Unexplored(Guild, Quest's "AGChartPoint"))
+				return True;
+
+			Guild's "AGDiagChartDropped" += 1;
+			return False;
+		end
 	if (Kind == 2)
 		return $Adventurer_Guild_Lair_Target_Valid(
 			Guild,
@@ -1387,6 +1534,7 @@ declare
 	list Buildings;
 	list FirstCandidates;
 	list SecondCandidates;
+	list Empty;
 	agent Destination;
 	agent Destination1;
 	agent Destination2;
@@ -1403,34 +1551,44 @@ begin
 			if ($Adventurer_Guild_Target_In_Use(Guild, Destination) == False)
 				FirstCandidates << Destination;
 
-	if ($ListSize(FirstCandidates) == 0)
-		return $NullAgent();
-	Pick = $RandomNumber($ListSize(FirstCandidates)) + 1;
-	Destination1 = $ListMember(FirstCandidates, Pick);
 
-	foreach Destination in Buildings do
-		if (Destination != Destination1)
-			if (Destination's "title" != Destination1's "title")
-				if ($Adventurer_Guild_Economy_Building_Valid(Guild, Destination))
-					if ($Adventurer_Guild_Target_In_Use(Guild, Destination) == False)
-						SecondCandidates << Destination;
 
-	if ($ListSize(SecondCandidates) == 0)
-		return $NullAgent();
-	Pick = $RandomNumber($ListSize(SecondCandidates)) + 1;
-	Destination2 = $ListMember(SecondCandidates, Pick);
 
-	Quest = Destination1;
-	if ($Adventurer_Guild_Configure_Placeholder_Quest(
-		Guild,
-		Quest,
-		5
-	) == False)
-		return $NullAgent();
-	Quest's "AGDestination2" = Destination2;
-	Quest's "AGStage" = 0;
-	Guild's "AGAvailableQuests" << Quest;
-	return Quest;
+
+	while ($ListSize(FirstCandidates) > 0) do
+		begin
+			Pick = $RandomNumber($ListSize(FirstCandidates)) + 1;
+			Destination1 = $ListMember(FirstCandidates, Pick);
+			FirstCandidates -= Destination1;
+
+			SecondCandidates = Empty;
+			foreach Destination in Buildings do
+				if (Destination != Destination1)
+					if (Destination's "title" != Destination1's "title")
+						if ($Adventurer_Guild_Economy_Building_Valid(Guild, Destination))
+							if ($Adventurer_Guild_Target_In_Use(Guild, Destination) == False)
+								SecondCandidates << Destination;
+
+			if ($ListSize(SecondCandidates) > 0)
+				begin
+					Pick = $RandomNumber($ListSize(SecondCandidates)) + 1;
+					Destination2 = $ListMember(SecondCandidates, Pick);
+
+					Quest = Destination1;
+					if ($Adventurer_Guild_Configure_Placeholder_Quest(
+						Guild,
+						Quest,
+						5
+					))
+						begin
+							Quest's "AGDestination2" = Destination2;
+							Quest's "AGStage" = 0;
+							Guild's "AGAvailableQuests" << Quest;
+							return Quest;
+						end
+				end
+		end
+	return $NullAgent();
 end
 
 
@@ -1438,33 +1596,45 @@ function Adventurer_Guild_Create_Patrol(agent Guild) is agent
 
 
 declare
-	list Candidates, SecondCandidates;
+	list Candidates, Remaining, SecondCandidates, Empty;
 	agent Destination1, Destination2, Quest;
 	integer Pick;
 begin
 	if ($Adventurer_Guild_Has_Suitable_Hero(Guild, 8, $NullAgent()) == False)
 		return $NullAgent();
 	Candidates = $Adventurer_Guild_Patrol_Candidates(Guild);
-	if ($ListSize(Candidates) == 0)
-		return $NullAgent();
-	Pick = $RandomNumber($ListSize(Candidates)) + 1;
-	Destination1 = $ListMember(Candidates, Pick);
-	foreach Destination2 in Candidates do
-		if (Destination2 != Destination1)
-			if ($DistanceBetweenAgents(Destination1, Destination2) >=
-				#Adventurer_Guild_Patrol_Min_Distance)
-				SecondCandidates << Destination2;
-	if ($ListSize(SecondCandidates) == 0)
-		return $NullAgent();
-	Pick = $RandomNumber($ListSize(SecondCandidates)) + 1;
-	Destination2 = $ListMember(SecondCandidates, Pick);
-	Quest = Destination1;
-	if ($Adventurer_Guild_Configure_Placeholder_Quest(Guild, Quest, 8) == False)
-		return $NullAgent();
-	Quest's "AGDestination2" = Destination2;
-	Quest's "AGStage" = 0;
-	Guild's "AGAvailableQuests" << Quest;
-	return Quest;
+
+
+
+	Remaining = Candidates;
+	while ($ListSize(Remaining) > 0) do
+		begin
+			Pick = $RandomNumber($ListSize(Remaining)) + 1;
+			Destination1 = $ListMember(Remaining, Pick);
+			Remaining -= Destination1;
+
+			SecondCandidates = Empty;
+			foreach Destination2 in Candidates do
+				if (Destination2 != Destination1)
+					if ($DistanceBetweenAgents(Destination1, Destination2) >=
+						#Adventurer_Guild_Patrol_Min_Distance)
+						SecondCandidates << Destination2;
+
+			if ($ListSize(SecondCandidates) > 0)
+				begin
+					Pick = $RandomNumber($ListSize(SecondCandidates)) + 1;
+					Destination2 = $ListMember(SecondCandidates, Pick);
+					Quest = Destination1;
+					if ($Adventurer_Guild_Configure_Placeholder_Quest(Guild, Quest, 8))
+						begin
+							Quest's "AGDestination2" = Destination2;
+							Quest's "AGStage" = 0;
+							Guild's "AGAvailableQuests" << Quest;
+							return Quest;
+						end
+				end
+		end
+	return $NullAgent();
 end
 
 
@@ -1906,7 +2076,12 @@ begin
 	if (Quest's "AGGuild" != Guild)
 		return False;
 	if ($Adventurer_Guild_Hero_Suitable(Guild, Hero, Quest's "AGQuestKind", Quest) == False)
-		return False;
+		begin
+
+			if (Quest's "AGQuestKind" == 4)
+				Guild's "AGDiagChartUnfit" += 1;
+			return False;
+		end
 	if (Quest's "AGPaid")
 		return False;
 	if (Quest's "AGObjectiveComplete")
@@ -1917,8 +2092,17 @@ begin
 		if (Quest's "AGApplicant" != Hero)
 			return False;
 	if (Quest's "AGQuestKind" == 4)
-		return ((Quest == Guild) &&
-			$Adventurer_Guild_Chart_Unexplored(Guild, Quest's "AGChartPoint"));
+		begin
+
+			if ((Quest == Guild) &&
+				$Adventurer_Guild_Chart_Unexplored(Guild, Quest's "AGChartPoint"))
+				begin
+					Guild's "AGDiagChartOk" += 1;
+					return True;
+				end
+			Guild's "AGDiagChartFog" += 1;
+			return False;
+		end
 	if (Quest's "AGQuestKind" == 2)
 		begin
 			if ($Adventurer_Guild_Lair_Target_Valid(
@@ -2105,6 +2289,42 @@ begin
 end
 
 
+
+
+
+
+
+
+
+function Adventurer_Guild_Diag_Probe(agent Guild, agent Hero, coordinate Where, coordinate Point)
+declare
+	boolean Found;
+	float Cost;
+begin
+	if (Guild's "AGDiagProbeDone" != 0)
+		return;
+	Guild's "AGDiagProbeDone" = 1;
+
+	Found = False;
+	Cost = $PathCost($GetEntranceLoc(Guild), Point, "check_buildings", Found);
+	Guild's "AGDiagProbeA" = 2;
+	if (Found)
+		Guild's "AGDiagProbeA" = 1;
+
+	Found = False;
+	Cost = $PathCost($GetEntranceLoc(Guild), Point, "check_buildings", Found, Hero);
+	Guild's "AGDiagProbeB" = 2;
+	if (Found)
+		Guild's "AGDiagProbeB" = 1;
+
+	Found = False;
+	Cost = $PathCost(Where, Point, "check_buildings", Found);
+	Guild's "AGDiagProbeC" = 2;
+	if (Found)
+		Guild's "AGDiagProbeC" = 1;
+end
+
+
 function Adventurer_Guild_Start_Application(
 	agent Hero,
 	agent Guild,
@@ -2113,6 +2333,7 @@ function Adventurer_Guild_Start_Application(
 declare
 	boolean CanFindPath;
 	float Cost;
+	coordinate Where;
 begin
 	if (($IsValidGamePiece(Hero) == False) ||
 		($IsValidGamePiece(Guild) == False) ||
@@ -2132,14 +2353,34 @@ begin
 
 
 	if (Quest's "AGQuestKind" == 4)
-		if ($InsideBuilding(Hero) == False)
-			begin
-				CanFindPath = False;
-				Cost = $PathCost($LocationOf(Hero), Quest's "AGChartPoint",
+		begin
+
+
+
+
+			if ($InsideBuilding(Hero))
+				Guild's "AGDiagPathInside" += 1;
+			if ($InsideBuilding(Hero) == False)
+				begin
+					Where = $LocationOf(Hero);
+					CanFindPath = False;
+					Cost = $PathCost($LocationOf(Hero), Quest's "AGChartPoint",
 					"check_buildings", CanFindPath, Hero);
-				if (CanFindPath == False)
-					return False;
-			end
+					if (CanFindPath == False)
+						begin
+							Guild's "AGDiagChartPath" += 1;
+							if (Guild's "AGDiagChartPath" == 1)
+								Guild's "AGDiagPathFirst" = Where;
+							else if (($GetX(Where) == $GetX(Guild's "AGDiagPathFirst")) &&
+								($GetY(Where) == $GetY(Guild's "AGDiagPathFirst")))
+								Guild's "AGDiagPathSame" += 1;
+							Guild's "AGDiagPathLast" = Where;
+							$Adventurer_Guild_Diag_Probe(Guild, Hero, Where,
+								Quest's "AGChartPoint");
+							return False;
+						end
+				end
+		end
 
 
 
@@ -2153,6 +2394,9 @@ begin
 	if ($AgentInList(Hero, Guild's "AGApplicants") == False)
 		Guild's "AGApplicants" << Hero;
 
+
+	if (Quest's "AGQuestKind" == 4)
+		Guild's "AGDiagChartApplied" += 1;
 	$Adventurer_Guild_Intent(Hero, 1);
 	return True;
 end
@@ -2192,8 +2436,13 @@ begin
 	foreach Guild in Guilds do
 		begin
 			$Adventurer_Guild_Ensure_Guild_State(Guild);
-			if ($Adventurer_Guild_Is_Open(Guild))
-				if ($DistanceBetweenAgents(Hero, Guild) < #Fairgrounds_Attraction_Range)
+
+			Guild's "AGDiagSeen" += 1;
+			if ($Adventurer_Guild_Is_Open(Guild) == False)
+				Guild's "AGDiagClosed" += 1;
+			else if ($DistanceBetweenAgents(Hero, Guild) >= #Fairgrounds_Attraction_Range)
+				Guild's "AGDiagFar" += 1;
+			else
 				begin
 					Quest = $Adventurer_Guild_Best_Offer(Guild, Hero);
 					if ($IsValidGamePiece(Quest))
@@ -3171,6 +3420,15 @@ begin
 	if ($IsValidGamePiece(Applicant))
 		$Adventurer_Guild_Remove_Applicant(Guild, Applicant);
 
+
+
+
+
+
+	Quest's "AGQuestKind" = 0;
+	Quest's "AGRowKey" = 0;
+	Quest's "AGName" = "Royal Dispatch";
+	Quest's "AGGoal" = "Carry royal orders";
 	Quest's "AGGuild" = $NullAgent();
 	Quest's "AGDestination" = $NullAgent();
 	Quest's "AGDestination2" = $NullAgent();

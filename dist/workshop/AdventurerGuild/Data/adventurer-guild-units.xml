@@ -38,4 +38,18 @@
 			<StackPriority value="1" />
 		</Game>
 	</Description>
+	<Description type="Unit" subType="Overlay" ID="AGE0" Name="Adventurer_Guild_Empty_Icon" Description="No quests available. Refresh the quest board.">
+		<Engine version="1">
+			<Info value="Directionless" />
+			<Info value="DontBlock" />
+			<CanUse value="HumanPlayer" />
+			<Menu value="11" />
+			<ImageIDBase value="AGE0" />
+			<DefaultSound value="Got_Gold" />
+		</Engine>
+		<Game version="1">
+			<DialogID value="0" />
+			<StackPriority value="0" />
+		</Game>
+	</Description>
 </Majesty>

@@ -11,10 +11,20 @@ expression #AGX_Duty_Days 1
 
 
 
+expression #Adventurer_Guild_Noncombatant_Estimation 1000
+
+
+
+
+
+
+
+
 function Adventurer_Guild_Hero_Capability(agent Hero, string Capability) is boolean
 declare
 	string Title;
 	boolean StockHero;
+	integer Estimation;
 begin
 	if ($HasAttribute("HeroCapability", Hero))
 		begin
@@ -30,7 +40,24 @@ begin
 		(Title == "Warrior_of_Discord") || (Title == "Wizard") ||
 		(Title == "Dwarf") || (Title == "Elf") || (Title == "Gnome"));
 	if (StockHero == False)
-		return False;
+		begin
+
+
+
+			if (Capability == "combat")
+				begin
+
+
+					if ($HasAttribute("enemy_estimation", Hero) == False)
+						return True;
+					Estimation = 100.0 * (Hero's "enemy_estimation");
+					return (Estimation < #Adventurer_Guild_Noncombatant_Estimation);
+				end
+			return ((Capability == "bazaar_purchase") ||
+				(Capability == "potion_healing") || (Capability == "potion_speed") ||
+				(Capability == "potion_strength") || (Capability == "potion_shapechange") ||
+				(Capability == "potion_invisibility") || (Capability == "potion_regeneration"));
+		end
 	if (Capability == "combat")
 		return (Title != "Healer");
 	if (Capability == "potion_shapechange")
@@ -112,19 +139,48 @@ begin
 	return ((Kind == 1) || (Kind == 5) || (Kind == 8) || (Kind == 16));
 end
 
+
+
+
 function Adventurer_Guild_Has_Suitable_Hero(agent Guild, integer Kind, agent Target) is boolean
 declare
 	list Heroes;
 	agent Hero;
-	boolean Found;
+	integer Index;
 begin
 	$ListObjects(Guild, "hero", -1, Heroes, #MyPlayer);
-	Found = False;
-	foreach Hero in Heroes do
-		if (Found == False)
+	Index = 1;
+	while (Index <= $ListSize(Heroes)) do
+		begin
+			Hero = $ListMember(Heroes, Index);
 			if ($Adventurer_Guild_Hero_Suitable(Guild, Hero, Kind, Target))
-				Found = True;
-	return Found;
+				return True;
+			Index += 1;
+		end
+	return False;
+end
+
+
+
+
+
+
+function Adventurer_Guild_Suitable_Hero(agent Guild, integer Kind, agent Target) is agent
+declare
+	list Heroes;
+	agent Hero;
+	integer Index;
+begin
+	$ListObjects(Guild, "hero", -1, Heroes, #MyPlayer);
+	Index = 1;
+	while (Index <= $ListSize(Heroes)) do
+		begin
+			Hero = $ListMember(Heroes, Index);
+			if ($Adventurer_Guild_Hero_Suitable(Guild, Hero, Kind, Target))
+				return Hero;
+			Index += 1;
+		end
+	return $NullAgent();
 end
 
 
@@ -218,21 +274,19 @@ function Adventurer_Guild_Support_Has_Pair(
 declare
 	agent Hero;
 	integer Index, Rate;
-	boolean Found;
 begin
+
+
 	Index = 1;
-	Found = False;
-	foreach Hero in Heroes do
+	while (Index <= $ListSize(Heroes)) do
 		begin
-			if (Found == False)
-				begin
-					Rate = $ListMember(NormalRates, Index);
-					if ($Adventurer_Guild_Support_Applicant_From_Rates(Guild, Hero, Target, Rate, TargetRate, Ceiling))
-						Found = True;
-				end
+			Hero = $ListMember(Heroes, Index);
+			Rate = $ListMember(NormalRates, Index);
+			if ($Adventurer_Guild_Support_Applicant_From_Rates(Guild, Hero, Target, Rate, TargetRate, Ceiling))
+				return True;
 			Index += 1;
 		end
-	return Found;
+	return False;
 end
 
 function Adventurer_Guild_Support_Target_From_Rates(
@@ -254,9 +308,12 @@ begin
 	foreach Hero in Heroes do
 		begin
 			Rate = $ListMember(NormalRates, Index);
-			if ($Adventurer_Guild_Support_Hero_Valid(Guild, Hero) && $Adventurer_Guild_Support_Capable(Hero))
-				if (Rate > Fastest)
-					Fastest = Rate;
+
+
+			if ($Adventurer_Guild_Support_Hero_Valid(Guild, Hero))
+				if ($Adventurer_Guild_Support_Capable(Hero))
+					if (Rate > Fastest)
+						Fastest = Rate;
 			Index += 1;
 		end
 	Index = 1;
@@ -512,11 +569,16 @@ end
 
 function Adventurer_Guild_Activities_Refresh(agent Guild) is boolean
 declare
-	list Kinds, Buildings, Candidates;
+	list Kinds, Buildings, Candidates, Skipped;
 	integer Kind, Pick, Posted, SpecialLimit;
 	agent Building, Quest;
 begin
+	$Adventurer_Guild_Activities_Ensure(Guild);
+	Guild's "AGDiagRefreshRuns" += 1;
+	Guild's "AGDiagRefreshStage" = 1;
+	Guild's "AGDiagRefreshKind" = 0;
 	$Adventurer_Guild_Delete_Available(Guild);
+	Guild's "AGDiagRefreshStage" = 2;
 	Guild's "AGProofOfferVisible" = True;
 
 
@@ -536,11 +598,17 @@ begin
 			Pick = $RandomNumber($ListSize(Kinds)) + 1;
 			Kind = $ListMember(Kinds, Pick);
 			Kinds -= Kind;
+			Guild's "AGDiagRefreshStage" = 3;
+			Guild's "AGDiagRefreshKind" = Kind;
 			if ($Adventurer_Guild_Activities_Try_Kind(Guild, Kind))
 				Posted += 1;
+			else
+				Skipped << Kind;
 		end
 	if (Posted < #Adventurer_Guild_Offers_Per_Refresh)
 		begin
+			Guild's "AGDiagRefreshStage" = 4;
+			Guild's "AGDiagRefreshKind" = 1;
 			$ListObjects(Guild, "building", -1, Buildings, #MyPlayer);
 			Buildings = $ListCompleted(Buildings);
 			foreach Building in Buildings do
@@ -563,10 +631,18 @@ begin
 			Pick = $RandomNumber($ListSize(Kinds)) + 1;
 			Kind = $ListMember(Kinds, Pick);
 			Kinds -= Kind;
+			Guild's "AGDiagRefreshStage" = 5;
+			Guild's "AGDiagRefreshKind" = Kind;
 			if ($Adventurer_Guild_Activities_Try_Kind(Guild, Kind))
 				Posted += 1;
+			else
+				Skipped << Kind;
 		end
+	Guild's "AGXLastSkips" = Skipped;
+	Guild's "AGXLastPosted" = Posted;
+	Guild's "AGDiagRefreshStage" = 6;
 	$Adventurer_Guild_Publish_Rows(Guild);
+	Guild's "AGDiagRefreshStage" = 7;
 	return True;
 end
 
@@ -590,6 +666,23 @@ begin
 		$AddAttribute(Guild, "AGXDoneKeys", "list");
 	if ($HasAttribute("AGXDoneSlots", Guild) == False)
 		$AddAttribute(Guild, "AGXDoneSlots", "list");
+
+
+
+
+	if ($HasAttribute("AGXLastSkips", Guild) == False)
+		$AddAttribute(Guild, "AGXLastSkips", "list");
+	if ($HasAttribute("AGXLastPosted", Guild) == False)
+		$AddAttribute(Guild, "AGXLastPosted", "integer", 0);
+
+
+
+	if ($HasAttribute("AGDiagRefreshRuns", Guild) == False)
+		$AddAttribute(Guild, "AGDiagRefreshRuns", "integer", 0);
+	if ($HasAttribute("AGDiagRefreshStage", Guild) == False)
+		$AddAttribute(Guild, "AGDiagRefreshStage", "integer", 0);
+	if ($HasAttribute("AGDiagRefreshKind", Guild) == False)
+		$AddAttribute(Guild, "AGDiagRefreshKind", "integer", 0);
 	if ($HasAttribute("AGXCancelHeroes", Guild) == False)
 		$AddAttribute(Guild, "AGXCancelHeroes", "list");
 	if ($HasAttribute("AGXCancelTokens", Guild) == False)
@@ -897,10 +990,10 @@ begin
 	if ($Adventurer_Guild_Activities_Ready(Kind) == False)
 		return False;
 	Target = $Adventurer_Guild_Activity_Target(Guild, Key, 1);
+
+
 	if ($Adventurer_Guild_Hero_Suitable(Guild, Hero, Kind, Target) == False)
 		return False;
-	if (Kind == 13)
-		return ($Adventurer_Guild_Potion_Sources(Guild, Hero) >= 2);
 	if (Kind == 10)
 		begin
 
@@ -2367,19 +2460,24 @@ function Adventurer_Guild_Potions_Can_Generate(agent Guild) is boolean
 declare
 	list Heroes, Buildings, Bazaars;
 	agent Hero;
-	boolean Feasible;
+	integer Index;
 begin
 	$ListObjects(Guild, "hero", -1, Heroes, #MyPlayer);
 	$ListObjects(Guild, "building", -1, Buildings, #MyPlayer);
 	Buildings = $ListCompleted(Buildings);
 	Bazaars = $ListTitles(Buildings, "Magic_Bazaar");
-	Feasible = False;
-	foreach Hero in Heroes do
-		if (Feasible == False)
+
+
+	Index = 1;
+	while (Index <= $ListSize(Heroes)) do
+		begin
+			Hero = $ListMember(Heroes, Index);
 			if ($Adventurer_Guild_Support_Hero_Valid(Guild, Hero))
 				if ($Adventurer_Guild_Potion_Source_Count(Hero, Bazaars) >= 2)
-					Feasible = True;
-	return Feasible;
+					return True;
+			Index += 1;
+		end
+	return False;
 end
 
 function Adventurer_Guild_Pests_Cancel(agent Hero)
