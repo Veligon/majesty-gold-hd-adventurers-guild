@@ -29,7 +29,10 @@ begin
 	if ($HasAttribute("HeroCapability", Hero))
 		begin
 			if ($validfunction(Hero's "HeroCapability"))
-				return (Hero's "HeroCapability")(Hero, Capability);
+
+
+				if ((Hero's "HeroCapability")(Hero, Capability) == True)
+					return True;
 			return False;
 		end
 	Title = Hero's "title";
@@ -240,12 +243,14 @@ end
 
 
 
+
 function Adventurer_Guild_Support_Provider_Eligible(agent Hero, agent Target) is boolean
 declare
 begin
 	if ($HasAttribute("HeroSupportEligible", Hero))
 		if ($validfunction(Hero's "HeroSupportEligible"))
-			return (Hero's "HeroSupportEligible")(Hero, Target);
+			if ((Hero's "HeroSupportEligible")(Hero, Target) == False)
+				return False;
 	return True;
 end
 
