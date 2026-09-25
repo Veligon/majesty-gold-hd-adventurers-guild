@@ -30,8 +30,7 @@ begin
 		begin
 			if ($validfunction(Hero's "HeroCapability"))
 
-
-				if ((Hero's "HeroCapability")(Hero, Capability) == True)
+				if ($Adventurer_Guild_Dispatch_Capability(Hero's "HeroCapability", Hero, Capability) == True)
 					return True;
 			return False;
 		end
@@ -249,7 +248,7 @@ declare
 begin
 	if ($HasAttribute("HeroSupportEligible", Hero))
 		if ($validfunction(Hero's "HeroSupportEligible"))
-			if ((Hero's "HeroSupportEligible")(Hero, Target) == False)
+			if ($Adventurer_Guild_Dispatch_Support_Eligible(Hero's "HeroSupportEligible", Hero, Target) == False)
 				return False;
 	return True;
 end
@@ -2032,7 +2031,7 @@ begin
 	if (ThisAgent's "AGQuestKind" == 10)
 		if ($HasAttribute("HeroSupportTick", ThisAgent))
 			if ($validfunction(ThisAgent's "HeroSupportTick"))
-				if ((ThisAgent's "HeroSupportTick")(ThisAgent, Leader))
+				if ($Adventurer_Guild_Dispatch_Support_Tick(ThisAgent's "HeroSupportTick", ThisAgent, Leader))
 					return;
 	if (StockHealer)
 		begin

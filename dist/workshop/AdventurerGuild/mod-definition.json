@@ -90,6 +90,11 @@
     {"type": "stock.gameplay-event-observer.v1", "feature_key": "guild-caravans", "event": "caravan-delivered", "callback_symbol": "Adventurer_Guild_Event_Caravan"},
     {"type": "stock.gameplay-event-observer.v1", "feature_key": "guild-tournaments", "event": "tournament-completed", "callback_symbol": "Adventurer_Guild_Event_Tournament"},
     {"type": "stock.activity-duration.v1", "feature_key": "guild-duty", "api_prefix": "Adventurer_Guild_Duty", "condition_callback_symbol": "Adventurer_Guild_Duty_Qualifies", "completion_callback_symbol": "Adventurer_Guild_Duty_Completed", "cancellation_callback_symbol": "Adventurer_Guild_Duty_Cancelled"},
-    {"type": "stock.movement-query.v1"}
+    {"type": "stock.movement-query.v1"},
+    {"type": "stock.typed-boolean-dispatch.v1", "feature_key": "capability_dispatch", "attribute": "HeroCapability", "parameter_types": ["agent", "string"], "dispatch_symbol": "Adventurer_Guild_Dispatch_Capability"},
+    {"type": "stock.typed-boolean-dispatch.v1", "feature_key": "support_eligible_dispatch", "attribute": "HeroSupportEligible", "parameter_types": ["agent", "agent"], "dispatch_symbol": "Adventurer_Guild_Dispatch_Support_Eligible"},
+    {"type": "stock.typed-boolean-dispatch.v1", "feature_key": "support_tick_dispatch", "attribute": "HeroSupportTick", "parameter_types": ["agent", "agent"], "dispatch_symbol": "Adventurer_Guild_Dispatch_Support_Tick"},
+    {"type":"stock.native-timing.v1","spell_ids":[],"effector_ids":[]},
+    {"type":"stock.mx22-building-open-toggle.v2","toggle_key":"auto-restock","parent_building":"AdventurerGuild","open_command_id":28946,"close_command_id":28947,"state_attribute":"AGAutoRestock","state_callback_symbol":"Adventurer_Guild_Auto_Restock_Enabled"}
   ]
 }

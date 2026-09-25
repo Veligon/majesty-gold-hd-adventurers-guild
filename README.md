@@ -40,6 +40,9 @@ For manual installation, use the packaged release ZIP, not GitHub's automatic
   eligible types** when built or refreshed. Fewer appear when the map cannot
   support six distinct types.
 - **Refresh costs 500 treasury gold** and replaces all unclaimed offers.
+- **Auto Restock starts off.** Enable it to refill an empty board while the
+  Guild is open. It waits until you can afford 500 gold and charges only when
+  new offers are posted. If no quests are eligible, it waits before trying again.
   It does not cancel quests heroes have already accepted.
 - There is **no Guild-wide limit** on active quests. Each hero may hold one
   quest, and each offer can be claimed by only one hero.

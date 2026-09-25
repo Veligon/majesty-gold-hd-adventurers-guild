@@ -39,6 +39,8 @@ expression #Intent_AG_Hold_Line 324
 expression #Intent_AG_Tournament 325
 expression #Intent_AG_Trade_Route 326
 expression #Adventurer_Guild_Offers_Per_Refresh 6
+expression #Adventurer_Guild_Refresh_Price 500
+expression #Adventurer_Guild_Auto_Retry_Milliseconds 30000
 expression #Adventurer_Guild_Patrol_Min_Distance 600
 
 
@@ -315,6 +317,10 @@ end
 function Adventurer_Guild_Ensure_Guild_State(agent Guild)
 declare
 begin
+	if ($HasAttribute("AGAutoRetryWaiting", Guild) == False)
+		$AddAttribute(Guild, "AGAutoRetryWaiting", "boolean", False);
+	if ($HasAttribute("AGAutoRetryStarted", Guild) == False)
+		$AddAttribute(Guild, "AGAutoRetryStarted", "integer", 0);
 	if ($HasAttribute("AGAvailableQuests", Guild) == False)
 		$AddAttribute(Guild, "AGAvailableQuests", "list");
 
@@ -637,7 +643,50 @@ begin
 
 	if (ThisAgent's "AGUIReady" == False)
 		$Adventurer_Guild_Publish_Rows(ThisAgent);
+	$Adventurer_Guild_Auto_Restock(ThisAgent);
 	$Adventurer_Guild_Update_Board_Visual(ThisAgent);
+end
+
+
+
+
+
+
+function Adventurer_Guild_Auto_Restock(agent Guild)
+declare
+	integer Cost;
+begin
+	if ($Adventurer_Guild_UI_Can_Refresh(Guild) == 0)
+		return;
+	if ($Adventurer_Guild_Auto_Restock_Enabled(Guild) == False)
+		begin
+			Guild's "AGAutoRetryWaiting" = False;
+			return;
+		end
+	if ($ListSize(Guild's "AGUIRowKeys") > 0)
+		begin
+			Guild's "AGAutoRetryWaiting" = False;
+			return;
+		end
+	if ($Adventurer_Guild_Is_Open(Guild) == False)
+		return;
+	Cost = $Adventurer_Guild_UI_Refresh_Cost(Guild);
+	if (Cost <= 0)
+		return;
+	if ($GetPlayerData(Guild, "Gold") < Cost)
+		return;
+	if (Guild's "AGAutoRetryWaiting")
+		if ($MM_SimulationElapsed(Guild's "AGAutoRetryStarted") < #Adventurer_Guild_Auto_Retry_Milliseconds)
+			return;
+
+	Guild's "AGAutoRetryWaiting" = True;
+	Guild's "AGAutoRetryStarted" = $MM_SimulationTime();
+	$Adventurer_Guild_Refresh_Offers(Guild);
+	if ($ListSize(Guild's "AGUIRowKeys") > 0)
+		begin
+			$AdjustPlayerData(Guild, "gold", -Cost);
+			Guild's "AGAutoRetryWaiting" = False;
+		end
 end
 
 
@@ -3866,7 +3915,7 @@ declare
 begin
 	if ($Adventurer_Guild_UI_Can_Refresh(Guild) == 0)
 		return 0;
-	return 500;
+	return #Adventurer_Guild_Refresh_Price;
 end
 
 function Adventurer_Guild_UI_Can_Refresh(agent Guild) is integer
