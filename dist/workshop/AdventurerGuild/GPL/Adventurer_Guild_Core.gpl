@@ -772,6 +772,8 @@ begin
 		return False;
 	if ($UnitsAreSamePlayer(Guild, Destination) == False)
 		return False;
+	if ($GetAttribute(Destination, #ATTRIB_NotFlaggable) > 0)
+		return False;
 	return True;
 end
 
